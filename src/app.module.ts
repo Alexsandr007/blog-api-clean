@@ -5,6 +5,8 @@ import { APP_FILTER } from '@nestjs/core';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { WinstonLoggerService } from './common/logger/winston-logger.service';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { WinstonLoggerService } from './common/logger/winston-logger.service';
         logging: config.get('NODE_ENV') === 'development',
       }),
     }),
+    AuthModule,
+    UsersModule,
   ],
   providers: [
     WinstonLoggerService,
