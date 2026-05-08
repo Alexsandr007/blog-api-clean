@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.eslintrc.js
+.prettierrc
+README.md
+test
+*.spec.ts
+logs
