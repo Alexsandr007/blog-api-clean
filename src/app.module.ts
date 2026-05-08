@@ -7,6 +7,7 @@ import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware
 import { WinstonLoggerService } from './common/logger/winston-logger.service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { PostsModule } from './posts/posts.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module';
     }),
     AuthModule,
     UsersModule,
+    PostsModule,
   ],
   providers: [
     WinstonLoggerService,
