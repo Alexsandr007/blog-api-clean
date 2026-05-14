@@ -7,12 +7,12 @@ export class LoginDto {
     description: 'Email пользователя',
   })
   @IsEmail({}, { message: 'Некорректный email адрес' })
-  email: string;
+  email!: string;
 
   @ApiProperty({
     example: 'password123',
     description: 'Пароль',
   })
   @IsString()
-  password: string;
+  password!: string;
 }

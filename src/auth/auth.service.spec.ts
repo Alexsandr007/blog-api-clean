@@ -25,8 +25,12 @@ describe('AuthService', () => {
     validatePassword: jest.fn(),
   };
 
-  const mockJwtService = {
-    sign: jest.fn().mockReturnValue('mockToken'),
+  const mockAccessTokenService = {
+    sign: jest.fn().mockReturnValue('access-token'),
+  };
+  const mockRefreshTokenService = {
+    sign: jest.fn().mockReturnValue('refresh-token'),
+    verify: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -34,7 +38,8 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
-        { provide: JwtService, useValue: mockJwtService },
+        { provide: JwtService, useValue: mockAccessTokenService },
+        { provide: 'refresh', useValue: mockRefreshTokenService },
       ],
     }).compile();
 
