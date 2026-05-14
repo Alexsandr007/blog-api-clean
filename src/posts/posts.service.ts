@@ -35,7 +35,7 @@ export class PostsService {
 
     const queryBuilder = this.postsRepository
       .createQueryBuilder('post')
-      .leftJoinAndSelect('post.author', 'author') // подгружаем автора
+      .leftJoinAndSelect('post.author', 'author')
       .orderBy('post.createdAt', 'DESC')
       .skip(skip)
       .take(limit);
@@ -63,7 +63,7 @@ export class PostsService {
   async findOne(id: string): Promise<Post> {
     const post = await this.postsRepository.findOne({
       where: { id },
-      relations: ['author'], // подгружаем автора
+      relations: ['author'],
     });
 
     if (!post) {
