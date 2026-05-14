@@ -15,36 +15,36 @@ import { Comment } from '../../comments/entities/comment.entity';
 @Entity('posts')
 export class Post {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column()
-  title: string;
+  title!: string;
 
   @Column('text')
-  description: string;
+  description!: string;
 
   @Column({ default: 0 })
-  likes: number;
+  likes!: number;
 
   @Column({ default: 0 })
-  dislikes: number;
+  dislikes!: number;
 
   @ManyToOne(() => User, (user) => user.posts)
   @JoinColumn({ name: 'author_id' })
-  author: User;
+  author!: User;
 
   @Column({ name: 'author_id' })
-  authorId: string;
+  authorId!: string;
 
   @OneToMany(() => Reaction, (reaction) => reaction.post, { cascade: true })
-  reactions: Reaction[];
+  reactions!: Reaction[];
 
   @OneToMany(() => Comment, (comment) => comment.post)
-  comments: Comment[];
+  comments!: Comment[];
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 }
