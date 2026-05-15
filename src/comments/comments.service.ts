@@ -9,6 +9,7 @@ import { Comment } from './entities/comment.entity';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { User } from '../users/entities/user.entity';
 import { Post } from '../posts/entities/post.entity';
+import { UpdateCommentDto } from './dto/update-comment.dto';
 
 @Injectable()
 export class CommentsService {
@@ -75,6 +76,27 @@ export class CommentsService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async update(
+    id: string,
+    user: User,
+    dto: UpdateCommentDto,
+  ): Promise<Comment> {
+    const comment = await this.commentsRepository.findOne({
+      where: { id },
+      relations: ['author'],
+    });
+    if (!comment) {
+      throw new NotFoundException('Комментарий не найден');
+    }
+    if (comment.authorId !== user.id) {
+      throw new ForbiddenException(
+        'Вы можете редактировать только свои комментарии',
+      );
+    }
+    Object.assign(comment, dto);
+    return this.commentsRepository.save(comment);
   }
 
   async remove(id: string, user: User): Promise<void> {

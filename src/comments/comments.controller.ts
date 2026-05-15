@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -23,6 +24,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { ParseUUIDPipe } from '@nestjs/common';
 import { QueryCommentsDto } from './dto/query-comments.dto';
+import { UpdateCommentDto } from './dto/update-comment.dto';
 
 @ApiTags('Комментарии')
 @Controller('comments')
@@ -52,6 +54,21 @@ export class CommentsController {
       limit: query.limit ?? 10,
     };
     return this.commentsService.findByPost(postId, pagination);
+<<<<<<< HEAD
+=======
+  }
+
+  @Patch('/comments/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Обновить комментарий (только автор)' })
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCommentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.commentsService.update(id, user, dto);
+>>>>>>> feature/users-crud
   }
 
   @Delete('/comments/:id')

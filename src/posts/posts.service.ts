@@ -42,10 +42,28 @@ export class PostsService {
       .take(limit);
 
     if (search) {
-      queryBuilder.where(
-        'post.title ILIKE :search OR post.description ILIKE :search',
+      queryBuilder.andWhere(
+        '(post.title ILIKE :search OR post.description ILIKE :search)',
         { search: `%${search}%` },
       );
+    }
+
+    if (query.authorUsername) {
+      queryBuilder.andWhere('author.username = :username', {
+        username: query.authorUsername,
+      });
+    }
+
+    if (query.dateFrom) {
+      queryBuilder.andWhere('post.createdAt >= :dateFrom', {
+        dateFrom: query.dateFrom,
+      });
+    }
+
+    if (query.dateTo) {
+      queryBuilder.andWhere('post.createdAt <= :dateTo', {
+        dateTo: query.dateTo,
+      });
     }
 
     const [posts, total] = await queryBuilder.getManyAndCount();
