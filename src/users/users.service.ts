@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
+import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -25,6 +26,18 @@ export class UsersService {
     return this.usersRepository.findOne({
       where: { username },
     });
+  }
+
+  async findAll(page = 1, limit = 10) {
+    const [users, total] = await this.usersRepository.findAndCount({
+      skip: (page - 1) * limit,
+      take: limit,
+      order: { createdAt: 'DESC' },
+    });
+    return {
+      data: users.map(this.sanitizeUser),
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findById(id: string): Promise<User> {
@@ -65,11 +78,35 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
-  async validatePassword(user: User, password: string): Promise<boolean> {
-    return bcrypt.compare(password, user.password);
+  async update(id: string, dto: UpdateUserDto): Promise<User> {
+    const user = await this.findById(id);
+    if (dto.email && dto.email !== user.email) {
+      const conflict = await this.findByEmail(dto.email);
+      if (conflict) throw new ConflictException('Email уже используется');
+    }
+    if (dto.username && dto.username !== user.username) {
+      const conflict = await this.findByUsername(dto.username);
+      if (conflict) throw new ConflictException('Username уже используется');
+    }
+    Object.assign(user, dto);
+    return this.usersRepository.save(user);
+  }
+
+  async remove(id: string): Promise<void> {
+    const user = await this.findById(id);
+    await this.usersRepository.remove(user);
   }
 
   async save(user: User): Promise<User> {
     return this.usersRepository.save(user);
+  }
+
+  private sanitizeUser = (user: User) => {
+    const { ...rest } = user;
+    return rest;
+  };
+
+  async validatePassword(user: User, password: string): Promise<boolean> {
+    return bcrypt.compare(password, user.password);
   }
 }
