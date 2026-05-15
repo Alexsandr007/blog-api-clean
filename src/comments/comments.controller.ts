@@ -47,7 +47,11 @@ export class CommentsController {
     @Param('postId', ParseUUIDPipe) postId: string,
     @Query() query: QueryCommentsDto,
   ) {
-    return this.commentsService.findByPost(postId, query);
+    const pagination = {
+      page: query.page ?? 1,
+      limit: query.limit ?? 10,
+    };
+    return this.commentsService.findByPost(postId, pagination);
   }
 
   @Delete('/comments/:id')
