@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Query,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -27,29 +28,28 @@ import { ParseUUIDPipe } from '@nestjs/common';
 export class CommentsController {
   constructor(private readonly commentsService: CommentsService) {}
 
-  @Post()
+  @Post('/posts/:postId/comments')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Создать комментарий к посту' })
-  @ApiResponse({ status: 201, description: 'Комментарий создан' })
-  @ApiResponse({ status: 404, description: 'Пост не найден' })
-  @ApiResponse({ status: 401, description: 'Не авторизован' })
-  create(
+  async create(
+    @Param('postId', ParseUUIDPipe) postId: string,
     @Body() createCommentDto: CreateCommentDto,
     @CurrentUser() user: User,
   ) {
-    return this.commentsService.create(createCommentDto, user);
+    return this.commentsService.create({ ...createCommentDto, postId }, user);
   }
 
-  @Get('post/:postId')
-  @ApiOperation({ summary: 'Получить комментарии к посту' })
-  @ApiResponse({ status: 200, description: 'Список комментариев' })
-  @ApiResponse({ status: 404, description: 'Пост не найден' })
-  findByPost(@Param('postId', ParseUUIDPipe) postId: string) {
-    return this.commentsService.findByPost(postId);
+  @Get('/posts/:postId/comments')
+  @ApiOperation({ summary: 'Список комментариев поста с пагинацией' })
+  async findByPost(
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Query() query: QueryCommentsDto,
+  ) {
+    return this.commentsService.findByPost(postId, query);
   }
 
-  @Delete(':id')
+  @Delete('/comments/:id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)

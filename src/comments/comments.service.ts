@@ -19,7 +19,6 @@ export class CommentsService {
     private postsRepository: Repository<Post>,
   ) {}
 
-  // Создание комментария
   async create(
     createCommentDto: CreateCommentDto,
     user: User,
@@ -43,17 +42,39 @@ export class CommentsService {
     return this.commentsRepository.save(comment);
   }
 
-  async findByPost(postId: string): Promise<Comment[]> {
+  async findByPost(
+    postId: string,
+    pagination: { page: number; limit: number },
+  ): Promise<{
+    data: Comment[];
+    meta: { page: number; limit: number; total: number; totalPages: number };
+  }> {
     const post = await this.postsRepository.findOne({ where: { id: postId } });
     if (!post) {
       throw new NotFoundException('Пост не найден');
     }
 
-    return this.commentsRepository.find({
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const [comments, total] = await this.commentsRepository.findAndCount({
       where: { postId },
       relations: ['author'],
       order: { createdAt: 'DESC' },
+      skip,
+      take: limit,
     });
+
+    return {
+      data: comments,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async remove(id: string, user: User): Promise<void> {
