@@ -26,6 +26,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { ReactPostDto } from './dto/react-post.dto';
+import { QueryPostsDto } from './dto/query-posts.dto';
 
 @ApiTags('Посты')
 @Controller('posts')
@@ -48,12 +49,8 @@ export class PostsController {
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   @ApiQuery({ name: 'search', required: false, example: 'ключевое слово' })
   @ApiResponse({ status: 200, description: 'Список постов' })
-  findAll(
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-    @Query('search') search?: string,
-  ) {
-    return this.postsService.findAll({ page, limit, search });
+  findAll(@Query() query: QueryPostsDto) {
+    return this.postsService.findAll(query);
   }
 
   @Get(':id')
