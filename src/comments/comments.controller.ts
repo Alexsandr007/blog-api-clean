@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { ParseUUIDPipe } from '@nestjs/common';
+import { QueryCommentsDto } from './dto/query-comments.dto';
 
 @ApiTags('Комментарии')
 @Controller('comments')

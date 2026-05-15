@@ -23,7 +23,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message =
         typeof exceptionResponse === 'string'
           ? exceptionResponse
-          : (exceptionResponse as Record<string, unknown>).message || exceptionResponse;
+          : (exceptionResponse as Record<string, unknown>).message ||
+            exceptionResponse;
     } else {
       statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'Internal server error';
