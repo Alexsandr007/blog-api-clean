@@ -10,7 +10,9 @@ import { User } from '../users/entities/user.entity';
 
 describe('CommentsService', () => {
   let service: CommentsService;
-  let commentRepository: Repository<Comment>;
+  let commentRepository: jest.Mocked<Repository<Comment>>;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  let postRepository: jest.Mocked<Repository<Post>>;
 
   const mockUser: Partial<User> = {
     id: 'user-1',
@@ -36,14 +38,14 @@ describe('CommentsService', () => {
   const mockCommentRepository = {
     create: jest.fn().mockReturnValue(mockComment),
     save: jest.fn().mockResolvedValue(mockComment),
-    find: jest.fn().mockResolvedValue([mockComment]),
     findOne: jest.fn().mockResolvedValue(mockComment),
     remove: jest.fn().mockResolvedValue(undefined),
-  };
+    findAndCount: jest.fn().mockResolvedValue([[mockComment], 1]),
+  } as unknown as jest.Mocked<Repository<Comment>>;
 
   const mockPostRepository = {
     findOne: jest.fn().mockResolvedValue(mockPost),
-  };
+  } as unknown as jest.Mocked<Repository<Post>>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -58,14 +60,11 @@ describe('CommentsService', () => {
     }).compile();
 
     service = module.get<CommentsService>(CommentsService);
-    commentRepository = module.get<Repository<Comment>>(
-      getRepositoryToken(Comment),
-    );
+    commentRepository = module.get(getRepositoryToken(Comment));
+    postRepository = module.get(getRepositoryToken(Post));
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
+  afterEach(() => jest.clearAllMocks());
 
   it('should be defined', () => {
     expect(service).toBeDefined();
@@ -88,10 +87,26 @@ describe('CommentsService', () => {
   });
 
   describe('findByPost', () => {
-    it('should return comments for a post', async () => {
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
-      const result = await service.findByPost('post-1');
-      expect(result).toEqual([mockComment]);
+    it('should return paginated comments for a post', async () => {
+      mockPostRepository.findOne.mockResolvedValue(mockPost as Post);
+      const pagination = { page: 1, limit: 10 };
+      const result = await service.findByPost('post-1', pagination);
+      expect(result).toEqual({
+        data: [mockComment],
+        meta: {
+          page: 1,
+          limit: 10,
+          total: 1,
+          totalPages: 1,
+        },
+      });
+      expect(mockCommentRepository.findAndCount).toHaveBeenCalledWith({
+        where: { postId: 'post-1' },
+        relations: ['author'],
+        order: { createdAt: 'DESC' },
+        skip: 0,
+        take: 10,
+      });
     });
   });
 
