@@ -25,6 +25,7 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
+import { ReactPostDto } from './dto/react-post.dto';
 
 @ApiTags('Посты')
 @Controller('posts')
@@ -82,22 +83,15 @@ export class PostsController {
     return this.postsService.remove(id, user);
   }
 
-  @Post(':id/like')
+  @Post(':postId/reactions')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Лайкнуть пост' })
-  likePost(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
-    return this.postsService.likePost(id, user);
-  }
-
-  @Post(':id/dislike')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Дизлайкнуть пост' })
-  dislikePost(
-    @Param('id', ParseUUIDPipe) id: string,
+  @ApiOperation({ summary: 'Установить/снять реакцию на пост' })
+  async reactToPost(
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() dto: ReactPostDto,
     @CurrentUser() user: User,
   ) {
-    return this.postsService.dislikePost(id, user);
+    return this.postsService.changeReaction(postId, user, dto.type);
   }
 }

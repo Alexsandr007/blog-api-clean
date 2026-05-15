@@ -10,6 +10,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { User } from '../users/entities/user.entity';
 import { Reaction, ReactionType } from './entities/reaction.entity';
+import { QueryPostsDto } from './dto/query-posts.dto';
 
 @Injectable()
 export class PostsService {
@@ -29,7 +30,7 @@ export class PostsService {
     return this.postsRepository.save(post);
   }
 
-  async findAll(query: { page?: number; limit?: number; search?: string }) {
+  async findAll(query: QueryPostsDto) {
     const { page = 1, limit = 10, search } = query;
     const skip = (page - 1) * limit;
 
@@ -98,49 +99,28 @@ export class PostsService {
     await this.postsRepository.remove(post);
   }
 
-  async likePost(id: string, user: User): Promise<Post> {
-    const post = await this.findOne(id);
+  async changeReaction(
+    postId: string,
+    user: User,
+    type: ReactionType,
+  ): Promise<Post> {
+    const post = await this.findOne(postId);
     const existing = await this.reactionRepository.findOne({
-      where: { userId: user.id, postId: id },
+      where: { userId: user.id, postId },
     });
 
     if (existing) {
-      if (existing.type === ReactionType.LIKE) {
-        await this.reactionRepository.remove(existing);
+      if (existing.type === type) {
+        await this.reactionRepository.remove(existing); // убрать реакцию
       } else {
-        existing.type = ReactionType.LIKE;
+        existing.type = type;
         await this.reactionRepository.save(existing);
       }
     } else {
       const reaction = this.reactionRepository.create({
         userId: user.id,
-        postId: id,
-        type: ReactionType.LIKE,
-      });
-      await this.reactionRepository.save(reaction);
-    }
-
-    return this.updateCountersAndReturn(post);
-  }
-
-  async dislikePost(id: string, user: User): Promise<Post> {
-    const post = await this.findOne(id);
-    const existing = await this.reactionRepository.findOne({
-      where: { userId: user.id, postId: id },
-    });
-
-    if (existing) {
-      if (existing.type === ReactionType.DISLIKE) {
-        await this.reactionRepository.remove(existing);
-      } else {
-        existing.type = ReactionType.DISLIKE;
-        await this.reactionRepository.save(existing);
-      }
-    } else {
-      const reaction = this.reactionRepository.create({
-        userId: user.id,
-        postId: id,
-        type: ReactionType.DISLIKE,
+        postId,
+        type,
       });
       await this.reactionRepository.save(reaction);
     }
