@@ -37,11 +37,12 @@ describe('AuthService', () => {
 
   const mockAccessTokenService = {
     sign: jest.fn().mockReturnValue('access-token'),
-  };
+  } as unknown as jest.Mocked<JwtService>;
+
   const mockRefreshTokenService = {
     sign: jest.fn().mockReturnValue('refresh-token'),
     verify: jest.fn(),
-  };
+  } as unknown as jest.Mocked<JwtService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({

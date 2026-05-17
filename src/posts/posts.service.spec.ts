@@ -51,11 +51,11 @@ describe('PostsService', () => {
       take: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
-      getManyAndCount: jest.fn().mockResolvedValue([[mockPost], 1] as any),
+      getManyAndCount: jest.fn().mockResolvedValue([[mockPost], 1]),
     } as any),
     remove: jest.fn().mockResolvedValue(undefined),
     count: jest.fn(),
-  };
+  } as unknown as jest.Mocked<Repository<Post>>;
 
   const mockReactionRepository = {
     findOne: jest.fn(),
@@ -63,7 +63,7 @@ describe('PostsService', () => {
     create: jest.fn().mockImplementation((r) => r),
     remove: jest.fn().mockResolvedValue(undefined),
     count: jest.fn(),
-  };
+  } as unknown as jest.Mocked<Repository<Reaction>>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
