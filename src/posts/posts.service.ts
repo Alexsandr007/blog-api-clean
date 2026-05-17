@@ -14,6 +14,11 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from './entities/post.entity';
 import { Reaction, ReactionType } from './entities/reaction.entity';
 
+export interface PostWithCounters extends Post {
+  likes: number;
+  dislikes: number;
+}
+
 @Injectable()
 export class PostsService {
   constructor(
@@ -23,13 +28,17 @@ export class PostsService {
     private reactionRepository: Repository<Reaction>,
   ) {}
 
-  async create(createPostDto: CreatePostDto, user: User): Promise<Post> {
+  async create(
+    createPostDto: CreatePostDto,
+    user: User,
+  ): Promise<PostWithCounters> {
     const post = this.postsRepository.create({
       ...createPostDto,
       author: user,
       authorId: user.id,
     });
-    return this.postsRepository.save(post);
+    const savedPost = await this.postsRepository.save(post);
+    return { ...savedPost, likes: 0, dislikes: 0 };
   }
 
   async findAll(query: QueryPostsDto) {
@@ -70,8 +79,22 @@ export class PostsService {
 
     const [posts, total] = await queryBuilder.getManyAndCount();
 
+    const postsWithCounters = await Promise.all(
+      posts.map(async (p) => {
+        const [likes, dislikes] = await Promise.all([
+          this.reactionRepository.count({
+            where: { postId: p.id, type: ReactionType.LIKE },
+          }),
+          this.reactionRepository.count({
+            where: { postId: p.id, type: ReactionType.DISLIKE },
+          }),
+        ]);
+        return { ...p, likes, dislikes };
+      }),
+    );
+
     return {
-      data: posts,
+      data: postsWithCounters,
       meta: {
         total,
         page: Number(page),
@@ -81,7 +104,7 @@ export class PostsService {
     };
   }
 
-  async findOne(id: string): Promise<Post> {
+  async findOne(id: string): Promise<PostWithCounters> {
     const post = await this.postsRepository.findOne({
       where: { id },
       relations: ['author'],
@@ -91,14 +114,23 @@ export class PostsService {
       throw new NotFoundException(`Пост с ID "${id}" не найден`);
     }
 
-    return post;
+    const [likes, dislikes] = await Promise.all([
+      this.reactionRepository.count({
+        where: { postId: id, type: ReactionType.LIKE },
+      }),
+      this.reactionRepository.count({
+        where: { postId: id, type: ReactionType.DISLIKE },
+      }),
+    ]);
+
+    return { ...post, likes, dislikes };
   }
 
   async update(
     id: string,
     updatePostDto: UpdatePostDto,
     user: User,
-  ): Promise<Post> {
+  ): Promise<PostWithCounters> {
     const post = await this.findOne(id);
 
     if (post.authorId !== user.id) {
@@ -106,7 +138,8 @@ export class PostsService {
     }
 
     Object.assign(post, updatePostDto);
-    return this.postsRepository.save(post);
+    await this.postsRepository.save(post);
+    return this.findOne(id);
   }
 
   async remove(id: string, user: User): Promise<void> {
@@ -123,15 +156,14 @@ export class PostsService {
     postId: string,
     user: User,
     type: ReactionType,
-  ): Promise<Post> {
-    const post = await this.findOne(postId);
+  ): Promise<PostWithCounters> {
     const existing = await this.reactionRepository.findOne({
       where: { userId: user.id, postId },
     });
 
     if (existing) {
       if (existing.type === type) {
-        await this.reactionRepository.remove(existing); // убрать реакцию
+        await this.reactionRepository.remove(existing);
       } else {
         existing.type = type;
         await this.reactionRepository.save(existing);
@@ -145,23 +177,6 @@ export class PostsService {
       await this.reactionRepository.save(reaction);
     }
 
-    return this.updateCountersAndReturn(post);
-  }
-
-  private async updateCountersAndReturn(post: Post): Promise<Post> {
-    const [likesCount, dislikesCount] = await Promise.all([
-      this.reactionRepository.count({
-        where: { postId: post.id, type: ReactionType.LIKE },
-      }),
-      this.reactionRepository.count({
-        where: { postId: post.id, type: ReactionType.DISLIKE },
-      }),
-    ]);
-
-    post.likes = likesCount;
-    post.dislikes = dislikesCount;
-    await this.postsRepository.save(post);
-
-    return this.findOne(post.id);
+    return this.findOne(postId);
   }
 }

@@ -24,12 +24,6 @@ export class Post {
   @Column('text')
   description!: string;
 
-  @Column({ default: 0 })
-  likes!: number;
-
-  @Column({ default: 0 })
-  dislikes!: number;
-
   @ManyToOne(() => User, (user) => user.posts)
   @JoinColumn({ name: 'author_id' })
   author!: User;
