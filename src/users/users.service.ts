@@ -3,9 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { Repository } from 'typeorm';
 
 import {
   BCRYPT_SALT_ROUNDS,
@@ -14,42 +12,33 @@ import {
 } from '../config/constants';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
+import { UsersRepository } from './users.repository';
 
 @Injectable()
 export class UsersService {
-  constructor(
-    @InjectRepository(User)
-    private usersRepository: Repository<User>,
-  ) {}
+  constructor(private readonly usersRepo: UsersRepository) {}
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({
-      where: { email },
-    });
+    return this.usersRepo.findByEmail(email);
   }
 
   async findByUsername(username: string): Promise<User | null> {
-    return this.usersRepository.findOne({
-      where: { username },
-    });
+    return this.usersRepo.findByUsername(username);
   }
 
   async findAll(page = DEFAULT_PAGE, limit = DEFAULT_LIMIT) {
-    const [users, total] = await this.usersRepository.findAndCount({
+    const [users, total] = await this.usersRepo.findAndCount({
       skip: (page - 1) * limit,
       take: limit,
-      order: { createdAt: 'DESC' },
     });
     return {
-      data: users.map(this.sanitizeUser),
+      data: users.map((user) => this.sanitizeUser(user)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
 
   async findById(id: string): Promise<User> {
-    const user = await this.usersRepository.findOne({
-      where: { id },
-    });
+    const user = await this.usersRepo.findById(id);
 
     if (!user) {
       throw new NotFoundException(`Пользователь с ID "${id}" не найден`);
@@ -59,21 +48,18 @@ export class UsersService {
   }
 
   async create(userData: Partial<User>): Promise<User> {
-    const existingUser = await this.usersRepository.findOne({
-      where: [{ email: userData.email }, { username: userData.username }],
-    });
+    const [existingEmail, existingUsername] = await Promise.all([
+      userData.email ? this.usersRepo.findByEmail(userData.email) : null,
+      userData.username
+        ? this.usersRepo.findByUsername(userData.username)
+        : null,
+    ]);
 
-    if (existingUser) {
-      if (existingUser.email === userData.email) {
-        throw new ConflictException(
-          'Пользователь с таким email уже существует',
-        );
-      }
-      if (existingUser.username === userData.username) {
-        throw new ConflictException(
-          'Пользователь с таким именем уже существует',
-        );
-      }
+    if (existingEmail) {
+      throw new ConflictException('Пользователь с таким email уже существует');
+    }
+    if (existingUsername) {
+      throw new ConflictException('Пользователь с таким именем уже существует');
     }
 
     if (userData.password) {
@@ -83,31 +69,31 @@ export class UsersService {
       );
     }
 
-    const user = this.usersRepository.create(userData);
-    return this.usersRepository.save(user);
+    const user = this.usersRepo.create(userData);
+    return this.usersRepo.save(user);
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<User> {
     const user = await this.findById(id);
     if (dto.email && dto.email !== user.email) {
-      const conflict = await this.findByEmail(dto.email);
+      const conflict = await this.usersRepo.findByEmail(dto.email);
       if (conflict) throw new ConflictException('Email уже используется');
     }
     if (dto.username && dto.username !== user.username) {
-      const conflict = await this.findByUsername(dto.username);
+      const conflict = await this.usersRepo.findByUsername(dto.username);
       if (conflict) throw new ConflictException('Username уже используется');
     }
     Object.assign(user, dto);
-    return this.usersRepository.save(user);
+    return this.usersRepo.save(user);
   }
 
   async remove(id: string): Promise<void> {
     const user = await this.findById(id);
-    await this.usersRepository.remove(user);
+    await this.usersRepo.remove(user);
   }
 
   async save(user: User): Promise<User> {
-    return this.usersRepository.save(user);
+    return this.usersRepo.save(user);
   }
 
   private sanitizeUser = (user: User) => {

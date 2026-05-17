@@ -3,12 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
 import { DEFAULT_LIMIT, DEFAULT_PAGE } from '../config/constants';
-import { Post } from '../posts/entities/post.entity';
+import { PostsRepository } from '../posts/posts.repository';
 import { User } from '../users/entities/user.entity';
+import { CommentsRepository } from './comments.repository';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from './entities/comment.entity';
@@ -16,25 +15,21 @@ import { Comment } from './entities/comment.entity';
 @Injectable()
 export class CommentsService {
   constructor(
-    @InjectRepository(Comment)
-    private commentsRepository: Repository<Comment>,
-    @InjectRepository(Post)
-    private postsRepository: Repository<Post>,
+    private readonly commentsRepo: CommentsRepository,
+    private readonly postsRepo: PostsRepository,
   ) {}
 
   async create(
     createCommentDto: CreateCommentDto,
     user: User,
   ): Promise<Comment> {
-    const post = await this.postsRepository.findOne({
-      where: { id: createCommentDto.postId },
-    });
+    const post = await this.postsRepo.findOne(createCommentDto.postId);
 
     if (!post) {
       throw new NotFoundException('Пост не найден');
     }
 
-    const comment = this.commentsRepository.create({
+    const comment = this.commentsRepo.create({
       content: createCommentDto.content,
       author: user,
       authorId: user.id,
@@ -42,7 +37,7 @@ export class CommentsService {
       postId: createCommentDto.postId,
     });
 
-    return this.commentsRepository.save(comment);
+    return this.commentsRepo.save(comment);
   }
 
   async findByPost(
@@ -52,7 +47,7 @@ export class CommentsService {
     data: Comment[];
     meta: { page: number; limit: number; total: number; totalPages: number };
   }> {
-    const post = await this.postsRepository.findOne({ where: { id: postId } });
+    const post = await this.postsRepo.findOne(postId);
     if (!post) {
       throw new NotFoundException('Пост не найден');
     }
@@ -61,7 +56,7 @@ export class CommentsService {
     const limit = pagination.limit ?? DEFAULT_LIMIT;
     const skip = (page - 1) * limit;
 
-    const [comments, total] = await this.commentsRepository.findAndCount({
+    const [comments, total] = await this.commentsRepo.findAndCount({
       where: { postId },
       relations: ['author'],
       order: { createdAt: 'DESC' },
@@ -85,10 +80,7 @@ export class CommentsService {
     user: User,
     dto: UpdateCommentDto,
   ): Promise<Comment> {
-    const comment = await this.commentsRepository.findOne({
-      where: { id },
-      relations: ['author'],
-    });
+    const comment = await this.commentsRepo.findOne(id, ['author']);
     if (!comment) {
       throw new NotFoundException('Комментарий не найден');
     }
@@ -98,14 +90,11 @@ export class CommentsService {
       );
     }
     Object.assign(comment, dto);
-    return this.commentsRepository.save(comment);
+    return this.commentsRepo.save(comment);
   }
 
   async remove(id: string, user: User): Promise<void> {
-    const comment = await this.commentsRepository.findOne({
-      where: { id },
-      relations: ['author'],
-    });
+    const comment = await this.commentsRepo.findOne(id, ['author']);
 
     if (!comment) {
       throw new NotFoundException('Комментарий не найден');
@@ -115,6 +104,6 @@ export class CommentsService {
       throw new ForbiddenException('Вы можете удалять только свои комментарии');
     }
 
-    await this.commentsRepository.remove(comment);
+    await this.commentsRepo.remove(comment);
   }
 }
