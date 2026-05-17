@@ -1,5 +1,6 @@
-import { IsEnum } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
+
 import { ReactionType } from '../entities/reaction.entity';
 
 export class ReactPostDto {

@@ -1,4 +1,5 @@
-import { PartialType, OmitType } from '@nestjs/swagger';
+import { OmitType, PartialType } from '@nestjs/swagger';
+
 import { RegisterDto } from '../../auth/dto/register.dto';
 
 export class UpdateUserDto extends PartialType(

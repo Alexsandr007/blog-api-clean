@@ -1,9 +1,10 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { UsersService } from './users.service';
-import { User } from './entities/user.entity';
-import { ConflictException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+
+import { User } from './entities/user.entity';
+import { UsersService } from './users.service';
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn(),

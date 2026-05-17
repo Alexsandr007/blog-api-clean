@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+
+import { Post } from '../posts/entities/post.entity';
+import { User } from '../users/entities/user.entity';
 import { CommentsService } from './comments.service';
 import { Comment } from './entities/comment.entity';
-import { Post } from '../posts/entities/post.entity';
-import { NotFoundException, ForbiddenException } from '@nestjs/common';
-import { User } from '../users/entities/user.entity';
 
 describe('CommentsService', () => {
   let service: CommentsService;
