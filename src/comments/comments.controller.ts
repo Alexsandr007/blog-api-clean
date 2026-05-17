@@ -54,8 +54,6 @@ export class CommentsController {
       limit: query.limit ?? 10,
     };
     return this.commentsService.findByPost(postId, pagination);
-<<<<<<< HEAD
-=======
   }
 
   @Patch('/comments/:id')
@@ -68,7 +66,6 @@ export class CommentsController {
     @CurrentUser() user: User,
   ) {
     return this.commentsService.update(id, user, dto);
->>>>>>> feature/users-crud
   }
 
   @Delete('/comments/:id')
