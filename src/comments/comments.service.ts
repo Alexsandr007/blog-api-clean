@@ -10,7 +10,7 @@ import { CreateCommentDto } from './dto/create-comment.dto';
 import { User } from '../users/entities/user.entity';
 import { Post } from '../posts/entities/post.entity';
 import { UpdateCommentDto } from './dto/update-comment.dto';
-import { DEFAULT_LIMIT, DEFAULT_PAGE } from 'src/config/constants';
+import { DEFAULT_LIMIT, DEFAULT_PAGE } from '../config/constants';
 
 @Injectable()
 export class CommentsService {

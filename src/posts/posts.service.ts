@@ -11,7 +11,7 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { User } from '../users/entities/user.entity';
 import { Reaction, ReactionType } from './entities/reaction.entity';
 import { QueryPostsDto } from './dto/query-posts.dto';
-import { DEFAULT_LIMIT, DEFAULT_PAGE } from 'src/config/constants';
+import { DEFAULT_LIMIT, DEFAULT_PAGE } from '../config/constants';
 
 @Injectable()
 export class PostsService {

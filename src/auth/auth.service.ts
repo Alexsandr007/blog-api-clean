@@ -5,7 +5,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { User } from '../users/entities/user.entity';
 import * as bcrypt from 'bcrypt';
-import { BCRYPT_SALT_ROUNDS } from 'src/config/constants';
+import { BCRYPT_SALT_ROUNDS } from '../config/constants';
 
 @Injectable()
 export class AuthService {

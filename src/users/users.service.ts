@@ -12,7 +12,7 @@ import {
   BCRYPT_SALT_ROUNDS,
   DEFAULT_LIMIT,
   DEFAULT_PAGE,
-} from 'src/config/constants';
+} from '../config/constants';
 
 @Injectable()
 export class UsersService {
