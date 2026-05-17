@@ -1,12 +1,13 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
-  ManyToOne,
+  Entity,
   JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
+
 import { User } from '../../users/entities/user.entity';
 import { Post } from './post.entity';
 
@@ -19,28 +20,28 @@ export enum ReactionType {
 @Unique(['userId', 'postId'])
 export class Reaction {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column({
     type: 'enum',
     enum: ReactionType,
   })
-  type: ReactionType;
+  type!: ReactionType;
 
   @ManyToOne(() => User, (user) => user.reactions, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
-  user: User;
+  user!: User;
 
   @Column({ name: 'user_id' })
-  userId: string;
+  userId!: string;
 
   @ManyToOne(() => Post, (post) => post.reactions, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'post_id' })
-  post: Post;
+  post!: Post;
 
   @Column({ name: 'post_id' })
-  postId: string;
+  postId!: string;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 }

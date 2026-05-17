@@ -1,14 +1,15 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { APP_FILTER } from '@nestjs/core';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
-import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
-import { WinstonLoggerService } from './common/logger/winston-logger.service';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
 import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { PostsModule } from './posts/posts.module';
 import { CommentsModule } from './comments/comments.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { WinstonLoggerService } from './common/logger/winston-logger.service';
+import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
+import { PostsModule } from './posts/posts.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [

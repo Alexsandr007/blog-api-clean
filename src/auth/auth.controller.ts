@@ -1,17 +1,21 @@
 import {
-  Controller,
-  Post,
   Body,
+  Controller,
   HttpCode,
   HttpStatus,
+  Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { AuthService } from './auth.service';
-import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
+
+import { User } from '../users/entities/user.entity';
+import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+import { RefreshDto } from './dto/refresh.dto';
+import { RegisterDto } from './dto/register.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('Аутентификация')
 @Controller('auth')
@@ -40,8 +44,16 @@ export class AuthController {
   })
   @ApiResponse({ status: 409, description: 'Пользователь уже существует' })
   @ApiResponse({ status: 400, description: 'Неверные данные' })
-  register(@Body() registerDto: RegisterDto) {
-    return this.authService.register(registerDto);
+  register(
+    @Body() { email, username, password, firstName, lastName }: RegisterDto,
+  ) {
+    return this.authService.register({
+      email,
+      username,
+      password,
+      firstName,
+      lastName,
+    });
   }
 
   @Post('login')
@@ -66,18 +78,26 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 401, description: 'Неверные учетные данные' })
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  login(@Body() { email, password }: LoginDto) {
+    return this.authService.login({ email, password });
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Обновить пару токенов' })
+  @ApiResponse({ status: 200, description: 'Новая пара токенов' })
+  @ApiResponse({ status: 401, description: 'Невалидный refresh-токен' })
+  refresh(@Body() { refreshToken }: RefreshDto) {
+    return this.authService.refreshTokens(refreshToken);
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Выход из системы (удаление токена на клиенте)' })
+  @ApiOperation({ summary: 'Выход (инвалидация refresh-токена)' })
   @ApiResponse({ status: 200, description: 'Успешный выход' })
-  @ApiResponse({ status: 401, description: 'Не авторизован' })
-  logout() {
-    return { message: 'Вы успешно вышли из системы' };
+  async logout(@CurrentUser() user: User) {
+    return this.authService.logout(user);
   }
 }

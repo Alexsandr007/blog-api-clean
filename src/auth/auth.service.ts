@@ -1,36 +1,69 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UsersService } from '../users/users.service';
-import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
+import * as bcrypt from 'bcrypt';
+
+import { BCRYPT_SALT_ROUNDS } from '../config/constants';
 import { User } from '../users/entities/user.entity';
+import { UsersService } from '../users/users.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 
 @Injectable()
 export class AuthService {
   constructor(
     private usersService: UsersService,
-    private jwtService: JwtService,
+    @Inject(JwtService) private accessTokenService: JwtService,
+    @Inject('refreshTokenService') private refreshTokenService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto) {
-    const user = await this.usersService.create(registerDto);
-    const token = this.generateToken(user);
-    return {
-      access_token: token,
-      user: this.sanitizeUser(user),
-    };
+  async register(dto: RegisterDto) {
+    const user = await this.usersService.create(dto);
+    const tokens = await this.generateTokens(user);
+    return { ...tokens, user: this.sanitizeUser(user) };
   }
 
-  async login(loginDto: LoginDto) {
-    const user = await this.validateUser(loginDto.email, loginDto.password);
-    if (!user) {
-      throw new UnauthorizedException('Неверный email или пароль');
+  async login(dto: LoginDto) {
+    const user = await this.validateUser(dto.email, dto.password);
+    if (!user) throw new UnauthorizedException('...');
+    const tokens = await this.generateTokens(user);
+    return { ...tokens, user: this.sanitizeUser(user) };
+  }
+
+  async refreshTokens(refreshToken: string) {
+    let payload: { sub: string };
+    try {
+      payload = this.refreshTokenService.verify(refreshToken);
+    } catch {
+      throw new UnauthorizedException('Недействительный refresh-токен');
     }
-    const token = this.generateToken(user);
-    return {
-      access_token: token,
-      user: this.sanitizeUser(user),
+    const user = await this.usersService.findById(payload.sub);
+    if (!user || !user.refreshTokenHash) {
+      throw new UnauthorizedException('Токен не найден или отозван');
+    }
+    const isValid = await bcrypt.compare(refreshToken, user.refreshTokenHash);
+    if (!isValid) {
+      throw new UnauthorizedException('Неверный refresh-токен');
+    }
+    return this.generateTokens(user);
+  }
+
+  async logout(user: User) {
+    user.refreshTokenHash = null;
+    await this.usersService.save(user);
+    return { message: 'Вы вышли из системы' };
+  }
+
+  private async generateTokens(user: User) {
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      username: user.username,
     };
+    const accessToken = this.accessTokenService.sign(payload);
+    const refreshToken = this.refreshTokenService.sign({ sub: user.id });
+    user.refreshTokenHash = await bcrypt.hash(refreshToken, BCRYPT_SALT_ROUNDS);
+    await this.usersService.save(user);
+    return { access_token: accessToken, refresh_token: refreshToken };
   }
 
   async validateUser(email: string, password: string): Promise<User | null> {
@@ -39,15 +72,6 @@ export class AuthService {
       return user;
     }
     return null;
-  }
-
-  private generateToken(user: User): string {
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      username: user.username,
-    };
-    return this.jwtService.sign(payload);
   }
 
   private sanitizeUser(user: User) {

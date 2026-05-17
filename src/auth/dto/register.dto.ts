@@ -1,11 +1,11 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEmail,
-  IsString,
-  MinLength,
-  MaxLength,
   IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterDto {
   @ApiProperty({
@@ -13,7 +13,7 @@ export class RegisterDto {
     description: 'Email пользователя',
   })
   @IsEmail({}, { message: 'Некорректный email адрес' })
-  email: string;
+  email!: string;
 
   @ApiProperty({
     example: 'johndoe',
@@ -24,7 +24,7 @@ export class RegisterDto {
   @MaxLength(30, {
     message: 'Имя пользователя должно быть максимум 30 символов',
   })
-  username: string;
+  username!: string;
 
   @ApiProperty({
     example: 'password123',
@@ -32,7 +32,7 @@ export class RegisterDto {
   })
   @IsString()
   @MinLength(6, { message: 'Пароль должен быть минимум 6 символов' })
-  password: string;
+  password!: string;
 
   @ApiProperty({
     example: 'John',

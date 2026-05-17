@@ -1,49 +1,53 @@
+import { Exclude } from 'class-transformer';
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
-  UpdateDateColumn,
+  Entity,
   OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
-import { Exclude } from 'class-transformer';
+
+import { Comment } from '../../comments/entities/comment.entity';
 import { Post } from '../../posts/entities/post.entity';
 import { Reaction } from '../../posts/entities/reaction.entity';
-import { Comment } from '../../comments/entities/comment.entity';
 
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column({ unique: true })
-  email: string;
+  email!: string;
 
   @Column({ unique: true })
-  username: string;
+  username!: string;
 
   @Column()
   @Exclude()
-  password: string;
+  password!: string;
+
+  @Column({ nullable: true, type: 'varchar' })
+  refreshTokenHash!: string | null;
 
   @Column({ nullable: true })
-  firstName: string;
+  firstName!: string;
 
   @Column({ nullable: true })
-  lastName: string;
+  lastName!: string;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @OneToMany(() => Reaction, (reaction) => reaction.user)
-  reactions: Reaction[];
+  reactions!: Reaction[];
 
   @OneToMany(() => Post, (post) => post.author)
-  posts: Post[];
+  posts!: Post[];
 
   @OneToMany(() => Comment, (comment) => comment.author)
-  comments: Comment[];
+  comments!: Comment[];
 }

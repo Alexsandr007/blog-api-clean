@@ -1,16 +1,16 @@
-/* eslint-disable @typescript-eslint/unbound-method, @typescript-eslint/no-unsafe-return */
+/* eslint-disable @typescript-eslint/no-unsafe-return */
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { PostsService } from './posts.service';
-import { Post } from './entities/post.entity';
-import { Reaction } from './entities/reaction.entity';
-import { NotFoundException, ForbiddenException } from '@nestjs/common';
+
 import { User } from '../users/entities/user.entity';
+import { Post } from './entities/post.entity';
+import { ReactionType } from './entities/reaction.entity';
+import { PostsRepository } from './posts.repository';
+import { PostsService, PostWithCounters } from './posts.service';
+import { ReactionRepository } from './reaction.repository';
 
 describe('PostsService', () => {
   let service: PostsService;
-  let postRepository: Repository<Post>;
 
   const mockUser: User = {
     id: 'user-1',
@@ -30,8 +30,6 @@ describe('PostsService', () => {
     id: 'post-1',
     title: 'Test Post',
     description: 'Test Description',
-    likes: 0,
-    dislikes: 0,
     author: mockUser,
     authorId: 'user-1',
     reactions: [],
@@ -40,7 +38,13 @@ describe('PostsService', () => {
     updatedAt: new Date(),
   };
 
-  const mockPostRepository = {
+  const mockPostWithCounters: PostWithCounters = {
+    ...mockPost,
+    likes: 0,
+    dislikes: 0,
+  };
+
+  const mockPostsRepo = {
     create: jest.fn().mockReturnValue(mockPost),
     save: jest.fn().mockResolvedValue(mockPost),
     findOne: jest.fn().mockResolvedValue(mockPost),
@@ -51,34 +55,29 @@ describe('PostsService', () => {
       take: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
-      getManyAndCount: jest.fn().mockResolvedValue([[mockPost], 1] as any),
-    } as any),
+      getManyAndCount: jest.fn().mockResolvedValue([[mockPost], 1]),
+    }),
     remove: jest.fn().mockResolvedValue(undefined),
-    count: jest.fn(),
   };
 
-  const mockReactionRepository = {
+  const mockReactionRepo = {
     findOne: jest.fn(),
     save: jest.fn(),
     create: jest.fn().mockImplementation((r) => r),
     remove: jest.fn().mockResolvedValue(undefined),
-    count: jest.fn(),
+    count: jest.fn().mockResolvedValue(0), // всегда возвращает 0 по умолчанию
   };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PostsService,
-        { provide: getRepositoryToken(Post), useValue: mockPostRepository },
-        {
-          provide: getRepositoryToken(Reaction),
-          useValue: mockReactionRepository,
-        },
+        { provide: PostsRepository, useValue: mockPostsRepo },
+        { provide: ReactionRepository, useValue: mockReactionRepo },
       ],
     }).compile();
 
     service = module.get<PostsService>(PostsService);
-    postRepository = module.get<Repository<Post>>(getRepositoryToken(Post));
   });
 
   afterEach(() => {
@@ -90,11 +89,11 @@ describe('PostsService', () => {
   });
 
   describe('create', () => {
-    it('should create a post', async () => {
+    it('should create a post and return it with zero counters', async () => {
       const dto = { title: 'New', description: 'Desc' };
       const result = await service.create(dto, mockUser);
-      expect(result).toEqual(mockPost);
-      expect(postRepository.create).toHaveBeenCalledWith({
+      expect(result).toEqual(mockPostWithCounters);
+      expect(mockPostsRepo.create).toHaveBeenCalledWith({
         ...dto,
         author: mockUser,
         authorId: 'user-1',
@@ -103,14 +102,15 @@ describe('PostsService', () => {
   });
 
   describe('findOne', () => {
-    it('should return post if found', async () => {
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
+    it('should return post with counters if found', async () => {
+      mockPostsRepo.findOne.mockResolvedValue(mockPost);
       const result = await service.findOne('post-1');
-      expect(result).toEqual(mockPost);
+      expect(result).toEqual(mockPostWithCounters);
+      expect(mockPostsRepo.findOne).toHaveBeenCalledWith('post-1', ['author']);
     });
 
     it('should throw NotFoundException if not found', async () => {
-      mockPostRepository.findOne.mockResolvedValue(null);
+      mockPostsRepo.findOne.mockResolvedValue(null);
       await expect(() => service.findOne('post-2')).rejects.toThrow(
         NotFoundException,
       );
@@ -120,14 +120,14 @@ describe('PostsService', () => {
   describe('update', () => {
     it('should update post if user is author', async () => {
       const dto = { title: 'Updated' };
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
+      mockPostsRepo.findOne.mockResolvedValue(mockPostWithCounters);
       await service.update('post-1', dto, mockUser);
-      expect(postRepository.save).toHaveBeenCalled();
+      expect(mockPostsRepo.save).toHaveBeenCalled();
     });
 
     it('should throw ForbiddenException if user is not author', async () => {
       const anotherUser = { ...mockUser, id: 'user-2' };
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
+      mockPostsRepo.findOne.mockResolvedValue(mockPostWithCounters);
       await expect(() =>
         service.update('post-1', {}, anotherUser),
       ).rejects.toThrow(ForbiddenException);
@@ -136,17 +136,32 @@ describe('PostsService', () => {
 
   describe('remove', () => {
     it('should remove post if user is author', async () => {
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
+      mockPostsRepo.findOne.mockResolvedValue(mockPostWithCounters);
       await service.remove('post-1', mockUser);
-      expect(postRepository.remove).toHaveBeenCalledWith(mockPost);
+      expect(mockPostsRepo.remove).toHaveBeenCalledWith(mockPostWithCounters);
     });
 
     it('should throw ForbiddenException if user is not author', async () => {
       const anotherUser = { ...mockUser, id: 'user-2' };
-      mockPostRepository.findOne.mockResolvedValue(mockPost);
+      mockPostsRepo.findOne.mockResolvedValue(mockPostWithCounters);
       await expect(() => service.remove('post-1', anotherUser)).rejects.toThrow(
         ForbiddenException,
       );
+    });
+  });
+
+  describe('changeReaction', () => {
+    it('should add a reaction and return post with updated counters', async () => {
+      mockPostsRepo.findOne.mockResolvedValue(mockPostWithCounters);
+      mockReactionRepo.findOne.mockResolvedValue(null); // реакции ещё нет
+      const result = await service.changeReaction(
+        'post-1',
+        mockUser,
+        ReactionType.LIKE,
+      );
+      expect(result).toEqual(mockPostWithCounters);
+      expect(mockReactionRepo.create).toHaveBeenCalled();
+      expect(mockReactionRepo.save).toHaveBeenCalled();
     });
   });
 });

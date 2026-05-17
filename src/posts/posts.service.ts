@@ -1,56 +1,94 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  ForbiddenException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Post } from './entities/post.entity';
-import { CreatePostDto } from './dto/create-post.dto';
-import { UpdatePostDto } from './dto/update-post.dto';
+
+import { DEFAULT_LIMIT, DEFAULT_PAGE } from '../config/constants';
 import { User } from '../users/entities/user.entity';
-import { Reaction, ReactionType } from './entities/reaction.entity';
+import { CreatePostDto } from './dto/create-post.dto';
+import { QueryPostsDto } from './dto/query-posts.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
+import { Post } from './entities/post.entity';
+import { ReactionType } from './entities/reaction.entity';
+import { PostsRepository } from './posts.repository';
+import { ReactionRepository } from './reaction.repository';
+
+export interface PostWithCounters extends Post {
+  likes: number;
+  dislikes: number;
+}
 
 @Injectable()
 export class PostsService {
   constructor(
-    @InjectRepository(Post)
-    private postsRepository: Repository<Post>,
-    @InjectRepository(Reaction)
-    private reactionRepository: Repository<Reaction>,
+    private readonly postsRepo: PostsRepository,
+    private readonly reactionRepo: ReactionRepository,
   ) {}
 
-  async create(createPostDto: CreatePostDto, user: User): Promise<Post> {
-    const post = this.postsRepository.create({
+  async create(
+    createPostDto: CreatePostDto,
+    user: User,
+  ): Promise<PostWithCounters> {
+    const post = this.postsRepo.create({
       ...createPostDto,
       author: user,
       authorId: user.id,
     });
-    return this.postsRepository.save(post);
+    const savedPost = await this.postsRepo.save(post);
+    return { ...savedPost, likes: 0, dislikes: 0 };
   }
 
-  async findAll(query: { page?: number; limit?: number; search?: string }) {
-    const { page = 1, limit = 10, search } = query;
+  async findAll(query: QueryPostsDto) {
+    const { page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search } = query;
     const skip = (page - 1) * limit;
 
-    const queryBuilder = this.postsRepository
+    const queryBuilder = this.postsRepo
       .createQueryBuilder('post')
-      .leftJoinAndSelect('post.author', 'author') // подгружаем автора
+      .leftJoinAndSelect('post.author', 'author')
       .orderBy('post.createdAt', 'DESC')
       .skip(skip)
       .take(limit);
 
     if (search) {
-      queryBuilder.where(
-        'post.title ILIKE :search OR post.description ILIKE :search',
+      queryBuilder.andWhere(
+        '(post.title ILIKE :search OR post.description ILIKE :search)',
         { search: `%${search}%` },
       );
     }
 
+    if (query.authorUsername) {
+      queryBuilder.andWhere('author.username = :username', {
+        username: query.authorUsername,
+      });
+    }
+
+    if (query.dateFrom) {
+      queryBuilder.andWhere('post.createdAt >= :dateFrom', {
+        dateFrom: query.dateFrom,
+      });
+    }
+
+    if (query.dateTo) {
+      queryBuilder.andWhere('post.createdAt <= :dateTo', {
+        dateTo: query.dateTo,
+      });
+    }
+
     const [posts, total] = await queryBuilder.getManyAndCount();
 
+    const postsWithCounters = await Promise.all(
+      posts.map(async (p) => {
+        const [likes, dislikes] = await Promise.all([
+          this.reactionRepo.count(p.id, ReactionType.LIKE),
+          this.reactionRepo.count(p.id, ReactionType.DISLIKE),
+        ]);
+        return { ...p, likes, dislikes };
+      }),
+    );
+
     return {
-      data: posts,
+      data: postsWithCounters,
       meta: {
         total,
         page: Number(page),
@@ -60,24 +98,26 @@ export class PostsService {
     };
   }
 
-  async findOne(id: string): Promise<Post> {
-    const post = await this.postsRepository.findOne({
-      where: { id },
-      relations: ['author'], // подгружаем автора
-    });
+  async findOne(id: string): Promise<PostWithCounters> {
+    const post = await this.postsRepo.findOne(id, ['author']);
 
     if (!post) {
       throw new NotFoundException(`Пост с ID "${id}" не найден`);
     }
 
-    return post;
+    const [likes, dislikes] = await Promise.all([
+      this.reactionRepo.count(id, ReactionType.LIKE),
+      this.reactionRepo.count(id, ReactionType.DISLIKE),
+    ]);
+
+    return { ...post, likes, dislikes };
   }
 
   async update(
     id: string,
     updatePostDto: UpdatePostDto,
     user: User,
-  ): Promise<Post> {
+  ): Promise<PostWithCounters> {
     const post = await this.findOne(id);
 
     if (post.authorId !== user.id) {
@@ -85,7 +125,8 @@ export class PostsService {
     }
 
     Object.assign(post, updatePostDto);
-    return this.postsRepository.save(post);
+    await this.postsRepo.save(post);
+    return this.findOne(id);
   }
 
   async remove(id: string, user: User): Promise<void> {
@@ -95,73 +136,32 @@ export class PostsService {
       throw new ForbiddenException('Вы можете удалять только свои посты');
     }
 
-    await this.postsRepository.remove(post);
+    await this.postsRepo.remove(post);
   }
 
-  async likePost(id: string, user: User): Promise<Post> {
-    const post = await this.findOne(id);
-    const existing = await this.reactionRepository.findOne({
-      where: { userId: user.id, postId: id },
-    });
+  async changeReaction(
+    postId: string,
+    { id: userId }: User,
+    type: ReactionType,
+  ) {
+    const existing = await this.reactionRepo.findOne(userId, postId);
 
     if (existing) {
-      if (existing.type === ReactionType.LIKE) {
-        await this.reactionRepository.remove(existing);
+      if (existing.type === type) {
+        await this.reactionRepo.remove(existing);
       } else {
-        existing.type = ReactionType.LIKE;
-        await this.reactionRepository.save(existing);
+        existing.type = type;
+        await this.reactionRepo.save(existing);
       }
     } else {
-      const reaction = this.reactionRepository.create({
-        userId: user.id,
-        postId: id,
-        type: ReactionType.LIKE,
+      const reaction = this.reactionRepo.create({
+        userId: userId,
+        postId,
+        type,
       });
-      await this.reactionRepository.save(reaction);
+      await this.reactionRepo.save(reaction);
     }
 
-    return this.updateCountersAndReturn(post);
-  }
-
-  async dislikePost(id: string, user: User): Promise<Post> {
-    const post = await this.findOne(id);
-    const existing = await this.reactionRepository.findOne({
-      where: { userId: user.id, postId: id },
-    });
-
-    if (existing) {
-      if (existing.type === ReactionType.DISLIKE) {
-        await this.reactionRepository.remove(existing);
-      } else {
-        existing.type = ReactionType.DISLIKE;
-        await this.reactionRepository.save(existing);
-      }
-    } else {
-      const reaction = this.reactionRepository.create({
-        userId: user.id,
-        postId: id,
-        type: ReactionType.DISLIKE,
-      });
-      await this.reactionRepository.save(reaction);
-    }
-
-    return this.updateCountersAndReturn(post);
-  }
-
-  private async updateCountersAndReturn(post: Post): Promise<Post> {
-    const [likesCount, dislikesCount] = await Promise.all([
-      this.reactionRepository.count({
-        where: { postId: post.id, type: ReactionType.LIKE },
-      }),
-      this.reactionRepository.count({
-        where: { postId: post.id, type: ReactionType.DISLIKE },
-      }),
-    ]);
-
-    post.likes = likesCount;
-    post.dislikes = dislikesCount;
-    await this.postsRepository.save(post);
-
-    return this.findOne(post.id);
+    return this.findOne(postId);
   }
 }
