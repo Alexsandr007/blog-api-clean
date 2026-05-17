@@ -11,6 +11,7 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { User } from '../users/entities/user.entity';
 import { Reaction, ReactionType } from './entities/reaction.entity';
 import { QueryPostsDto } from './dto/query-posts.dto';
+import { DEFAULT_LIMIT, DEFAULT_PAGE } from 'src/config/constants';
 
 @Injectable()
 export class PostsService {
@@ -31,7 +32,7 @@ export class PostsService {
   }
 
   async findAll(query: QueryPostsDto) {
-    const { page = 1, limit = 10, search } = query;
+    const { page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search } = query;
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.postsRepository

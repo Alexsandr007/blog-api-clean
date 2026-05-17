@@ -5,6 +5,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { User } from '../users/entities/user.entity';
 import * as bcrypt from 'bcrypt';
+import { BCRYPT_SALT_ROUNDS } from 'src/config/constants';
 
 @Injectable()
 export class AuthService {
@@ -59,7 +60,7 @@ export class AuthService {
     };
     const accessToken = this.accessTokenService.sign(payload);
     const refreshToken = this.refreshTokenService.sign({ sub: user.id });
-    user.refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    user.refreshTokenHash = await bcrypt.hash(refreshToken, BCRYPT_SALT_ROUNDS);
     await this.usersService.save(user);
     return { access_token: accessToken, refresh_token: refreshToken };
   }

@@ -10,6 +10,7 @@ import { CreateCommentDto } from './dto/create-comment.dto';
 import { User } from '../users/entities/user.entity';
 import { Post } from '../posts/entities/post.entity';
 import { UpdateCommentDto } from './dto/update-comment.dto';
+import { DEFAULT_LIMIT, DEFAULT_PAGE } from 'src/config/constants';
 
 @Injectable()
 export class CommentsService {
@@ -55,8 +56,8 @@ export class CommentsService {
       throw new NotFoundException('Пост не найден');
     }
 
-    const page = pagination.page ?? 1;
-    const limit = pagination.limit ?? 10;
+    const page = pagination.page ?? DEFAULT_PAGE;
+    const limit = pagination.limit ?? DEFAULT_LIMIT;
     const skip = (page - 1) * limit;
 
     const [comments, total] = await this.commentsRepository.findAndCount({

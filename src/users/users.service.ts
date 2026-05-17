@@ -8,6 +8,11 @@ import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
+import {
+  BCRYPT_SALT_ROUNDS,
+  DEFAULT_LIMIT,
+  DEFAULT_PAGE,
+} from 'src/config/constants';
 
 @Injectable()
 export class UsersService {
@@ -28,7 +33,7 @@ export class UsersService {
     });
   }
 
-  async findAll(page = 1, limit = 10) {
+  async findAll(page = DEFAULT_PAGE, limit = DEFAULT_LIMIT) {
     const [users, total] = await this.usersRepository.findAndCount({
       skip: (page - 1) * limit,
       take: limit,
@@ -71,7 +76,10 @@ export class UsersService {
     }
 
     if (userData.password) {
-      userData.password = await bcrypt.hash(userData.password, 10);
+      userData.password = await bcrypt.hash(
+        userData.password,
+        BCRYPT_SALT_ROUNDS,
+      );
     }
 
     const user = this.usersRepository.create(userData);

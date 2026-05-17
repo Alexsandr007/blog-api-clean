@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT } from 'src/config/constants';
 
 export class QueryPostsDto {
   @ApiPropertyOptional({
@@ -19,20 +20,20 @@ export class QueryPostsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page?: number = 1;
+  page?: number = DEFAULT_PAGE;
 
   @ApiPropertyOptional({
     description: 'Записей на странице',
-    default: 10,
+    default: DEFAULT_LIMIT,
     minimum: 1,
-    maximum: 100,
+    maximum: MAX_LIMIT,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
-  limit?: number = 10;
+  @Max(MAX_LIMIT)
+  limit?: number = DEFAULT_LIMIT;
 
   @ApiPropertyOptional({ description: 'Поисковая строка' })
   @IsOptional()
