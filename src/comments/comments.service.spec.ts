@@ -1,19 +1,19 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
 import { Post } from '../posts/entities/post.entity';
+import { PostsRepository } from '../posts/posts.repository';
 import { User } from '../users/entities/user.entity';
+import { CommentsRepository } from './comments.repository';
 import { CommentsService } from './comments.service';
+import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from './entities/comment.entity';
 
 describe('CommentsService', () => {
   let service: CommentsService;
-  let commentRepository: jest.Mocked<Repository<Comment>>;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  let postRepository: jest.Mocked<Repository<Post>>;
+  let commentsRepo: jest.Mocked<CommentsRepository>;
+  let postsRepo: jest.Mocked<PostsRepository>;
 
   const mockUser: Partial<User> = {
     id: 'user-1',
@@ -36,33 +36,30 @@ describe('CommentsService', () => {
     updatedAt: new Date(),
   };
 
-  const mockCommentRepository = {
+  const mockCommentsRepo = {
     create: jest.fn().mockReturnValue(mockComment),
     save: jest.fn().mockResolvedValue(mockComment),
     findOne: jest.fn().mockResolvedValue(mockComment),
     remove: jest.fn().mockResolvedValue(undefined),
     findAndCount: jest.fn().mockResolvedValue([[mockComment], 1]),
-  } as unknown as jest.Mocked<Repository<Comment>>;
+  } as unknown as jest.Mocked<CommentsRepository>;
 
-  const mockPostRepository = {
+  const mockPostsRepo = {
     findOne: jest.fn().mockResolvedValue(mockPost),
-  } as unknown as jest.Mocked<Repository<Post>>;
+  } as unknown as jest.Mocked<PostsRepository>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CommentsService,
-        {
-          provide: getRepositoryToken(Comment),
-          useValue: mockCommentRepository,
-        },
-        { provide: getRepositoryToken(Post), useValue: mockPostRepository },
+        { provide: CommentsRepository, useValue: mockCommentsRepo },
+        { provide: PostsRepository, useValue: mockPostsRepo },
       ],
     }).compile();
 
     service = module.get<CommentsService>(CommentsService);
-    commentRepository = module.get(getRepositoryToken(Comment));
-    postRepository = module.get(getRepositoryToken(Post));
+    commentsRepo = module.get(CommentsRepository);
+    postsRepo = module.get(PostsRepository);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -76,10 +73,11 @@ describe('CommentsService', () => {
       const dto = { content: 'Test', postId: 'post-1' };
       const result = await service.create(dto, mockUser as User);
       expect(result).toEqual(mockComment);
+      expect(postsRepo.findOne).toHaveBeenCalledWith('post-1');
     });
 
     it('should throw NotFoundException if post not found', async () => {
-      mockPostRepository.findOne.mockResolvedValue(null);
+      mockPostsRepo.findOne.mockResolvedValue(null);
       const dto = { content: 'Test', postId: 'invalid' };
       await expect(() => service.create(dto, mockUser as User)).rejects.toThrow(
         NotFoundException,
@@ -89,7 +87,7 @@ describe('CommentsService', () => {
 
   describe('findByPost', () => {
     it('should return paginated comments for a post', async () => {
-      mockPostRepository.findOne.mockResolvedValue(mockPost as Post);
+      mockPostsRepo.findOne.mockResolvedValue(mockPost as Post);
       const pagination = { page: 1, limit: 10 };
       const result = await service.findByPost('post-1', pagination);
       expect(result).toEqual({
@@ -101,20 +99,40 @@ describe('CommentsService', () => {
           totalPages: 1,
         },
       });
-      expect(mockCommentRepository.findAndCount).toHaveBeenCalledWith({
+      expect(commentsRepo.findAndCount).toHaveBeenCalledWith({
         where: { postId: 'post-1' },
         relations: ['author'],
         order: { createdAt: 'DESC' },
         skip: 0,
         take: 10,
       });
+      expect(postsRepo.findOne).toHaveBeenCalledWith('post-1');
+    });
+  });
+
+  describe('update', () => {
+    it('should update comment if user is author', async () => {
+      const dto: UpdateCommentDto = { content: 'Updated' };
+      const result = await service.update('comment-1', mockUser as User, dto);
+      expect(result).toEqual(mockComment);
+      expect(commentsRepo.findOne).toHaveBeenCalledWith('comment-1', [
+        'author',
+      ]);
+      expect(commentsRepo.save).toHaveBeenCalled();
+    });
+
+    it('should throw ForbiddenException if not author', async () => {
+      const anotherUser = { ...mockUser, id: 'user-2' } as User;
+      await expect(() =>
+        service.update('comment-1', anotherUser, { content: 'New' }),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
   describe('remove', () => {
     it('should remove comment if user is author', async () => {
       await service.remove('comment-1', mockUser as User);
-      expect(commentRepository.remove).toHaveBeenCalled();
+      expect(commentsRepo.remove).toHaveBeenCalled();
     });
 
     it('should throw ForbiddenException if not author', async () => {
