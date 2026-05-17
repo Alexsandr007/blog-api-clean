@@ -40,8 +40,11 @@ export class PostsController {
   @ApiOperation({ summary: 'Создать новый пост' })
   @ApiResponse({ status: 201, description: 'Пост создан' })
   @ApiResponse({ status: 401, description: 'Не авторизован' })
-  create(@Body() createPostDto: CreatePostDto, @CurrentUser() user: User) {
-    return this.postsService.create(createPostDto, user);
+  create(
+    @Body() { title, description }: CreatePostDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.postsService.create({ title, description }, user);
   }
 
   @Get()

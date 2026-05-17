@@ -44,8 +44,16 @@ export class AuthController {
   })
   @ApiResponse({ status: 409, description: 'Пользователь уже существует' })
   @ApiResponse({ status: 400, description: 'Неверные данные' })
-  register(@Body() registerDto: RegisterDto) {
-    return this.authService.register(registerDto);
+  register(
+    @Body() { email, username, password, firstName, lastName }: RegisterDto,
+  ) {
+    return this.authService.register({
+      email,
+      username,
+      password,
+      firstName,
+      lastName,
+    });
   }
 
   @Post('login')
@@ -70,8 +78,8 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 401, description: 'Неверные учетные данные' })
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  login(@Body() { email, password }: LoginDto) {
+    return this.authService.login({ email, password });
   }
 
   @Post('refresh')
@@ -79,8 +87,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Обновить пару токенов' })
   @ApiResponse({ status: 200, description: 'Новая пара токенов' })
   @ApiResponse({ status: 401, description: 'Невалидный refresh-токен' })
-  async refresh(@Body() dto: RefreshDto) {
-    return this.authService.refreshTokens(dto.refreshToken);
+  refresh(@Body() { refreshToken }: RefreshDto) {
+    return this.authService.refreshTokens(refreshToken);
   }
 
   @Post('logout')

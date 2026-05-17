@@ -141,10 +141,10 @@ export class PostsService {
 
   async changeReaction(
     postId: string,
-    user: User,
+    { id: userId }: User,
     type: ReactionType,
-  ): Promise<PostWithCounters> {
-    const existing = await this.reactionRepo.findOne(user.id, postId);
+  ) {
+    const existing = await this.reactionRepo.findOne(userId, postId);
 
     if (existing) {
       if (existing.type === type) {
@@ -155,7 +155,7 @@ export class PostsService {
       }
     } else {
       const reaction = this.reactionRepo.create({
-        userId: user.id,
+        userId: userId,
         postId,
         type,
       });

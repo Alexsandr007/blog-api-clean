@@ -38,10 +38,10 @@ export class CommentsController {
   @ApiOperation({ summary: 'Создать комментарий к посту' })
   async create(
     @Param('postId', ParseUUIDPipe) postId: string,
-    @Body() createCommentDto: CreateCommentDto,
+    @Body() { content }: CreateCommentDto,
     @CurrentUser() user: User,
   ) {
-    return this.commentsService.create({ ...createCommentDto, postId }, user);
+    return this.commentsService.create({ content, postId }, user);
   }
 
   @Get('/posts/:postId/comments')
